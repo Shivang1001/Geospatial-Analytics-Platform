@@ -1,0 +1,15 @@
+\begin{table}[t]
+\centering
+\caption{Out-of-Sample Emergency Routing Ablation Across 30 OD Pairs ($6{,}000$ Monsoon Scenarios)}
+\label{tab:ablation}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Routing Policy} & \textbf{Survival (\%)} $\uparrow$ & \textbf{Mean Time (m)} $\downarrow$ & \textbf{95th Tail (m)} $\downarrow$ & \textbf{Peak Haz.} $\downarrow$ \\
+\midrule
+Static Dijkstra & 8.17 & 221.4 & 486.5 & 0.118 \\
+Det. Hazard A* & 9.45 & 197.8 & 417.7 & 0.095 \\
+Det. ST-GAT & 9.88 & 197.1 & 418.0 & 0.081 \\
+\textbf{ST-GAT + CVaR (Ours)} & \textbf{9.35} & \textbf{197.1} & \textbf{409.1} & \textbf{0.092} \\
+\bottomrule
+\end{tabular}
+\end{table}

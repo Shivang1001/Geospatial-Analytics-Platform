@@ -1,0 +1,36 @@
+{
+  "systems_benchmark": {
+    "full_geotiff_payload_mb": 482.0,
+    "cog_range_streamed_mb": 5.63,
+    "bandwidth_reduction_pct": 98.83,
+    "stgat_mc_inference_ms": 73.37,
+    "cvar_risk_annotation_ms": 140.88,
+    "total_compute_latency_ms": 214.25
+  },
+  "routing_ablation": {
+    "Static Dijkstra": {
+      "survival_rate_pct": 8.17,
+      "mean_evac_time_min": 221.42,
+      "p95_tail_time_min": 486.53,
+      "avg_peak_hazard": 0.118
+    },
+    "Det. Hazard A*": {
+      "survival_rate_pct": 9.45,
+      "mean_evac_time_min": 197.85,
+      "p95_tail_time_min": 417.7,
+      "avg_peak_hazard": 0.095
+    },
+    "Det. ST-GAT": {
+      "survival_rate_pct": 9.88,
+      "mean_evac_time_min": 197.13,
+      "p95_tail_time_min": 417.96,
+      "avg_peak_hazard": 0.081
+    },
+    "ST-GAT + CVaR (Ours)": {
+      "survival_rate_pct": 9.35,
+      "mean_evac_time_min": 197.06,
+      "p95_tail_time_min": 409.14,
+      "avg_peak_hazard": 0.092
+    }
+  }
+}
