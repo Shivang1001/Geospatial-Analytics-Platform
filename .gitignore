@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.tif
+*.pt
+.env
+localstack_data/

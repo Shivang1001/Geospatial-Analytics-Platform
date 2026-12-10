@@ -1,0 +1,11 @@
+boto3==1.35.0
+pystac-client==0.8.3
+rasterio==1.4.1
+shapely==2.0.6
+h3==4.1.2
+osmnx==1.9.4
+networkx==3.3
+numpy==1.26.4
+scipy==1.14.1
+torch
+torch-geometric
