@@ -1,0 +1,60 @@
+{
+  "uttarakhand_to_wayanad": {
+    "source": "Uttarakhand (2023 Floods)",
+    "target": "Wayanad (2024 Landslides)",
+    "Deterministic_GCN": {
+      "mae": 0.1228,
+      "rmse": 0.1443,
+      "hotspot_mae": 0.4831,
+      "gaussian_nll": -1.2198,
+      "mean_pred_std": 0.25
+    },
+    "MC_Dropout_STGAT": {
+      "mae": 0.1728,
+      "rmse": 0.1864,
+      "hotspot_mae": 0.4386,
+      "gaussian_nll": -0.9667,
+      "mean_pred_std": 0.3263,
+      "mean_epistemic_std": 0.038,
+      "mean_aleatoric_std": 0.324
+    },
+    "Deep_Ensemble_STGAT": {
+      "mae": 0.1708,
+      "rmse": 0.184,
+      "hotspot_mae": 0.4238,
+      "gaussian_nll": -0.9852,
+      "mean_pred_std": 0.3201,
+      "mean_epistemic_std": 0.031,
+      "mean_aleatoric_std": 0.3184
+    }
+  },
+  "wayanad_to_uttarakhand": {
+    "source": "Wayanad (2024 Landslides)",
+    "target": "Uttarakhand (2023 Floods)",
+    "Deterministic_GCN": {
+      "mae": 0.3357,
+      "rmse": 0.3964,
+      "hotspot_mae": 0.4428,
+      "gaussian_nll": -0.1295,
+      "mean_pred_std": 0.25
+    },
+    "MC_Dropout_STGAT": {
+      "mae": 0.2407,
+      "rmse": 0.3035,
+      "hotspot_mae": 0.331,
+      "gaussian_nll": -0.607,
+      "mean_pred_std": 0.4445,
+      "mean_epistemic_std": 0.0269,
+      "mean_aleatoric_std": 0.4436
+    },
+    "Deep_Ensemble_STGAT": {
+      "mae": 0.2474,
+      "rmse": 0.3084,
+      "hotspot_mae": 0.3382,
+      "gaussian_nll": -0.6607,
+      "mean_pred_std": 0.3912,
+      "mean_epistemic_std": 0.0177,
+      "mean_aleatoric_std": 0.3908
+    }
+  }
+}
