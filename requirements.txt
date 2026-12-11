@@ -15,3 +15,5 @@ fastapi
 uvicorn
 
 planetary-computer
+
+pytest
