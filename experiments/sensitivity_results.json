@@ -1,0 +1,159 @@
+{
+  "pareto_lambda_sweep": {
+    "uttarakhand": [
+      {
+        "lambda": 0.0,
+        "alpha": 0.9,
+        "survival_rate_pct": 7.06,
+        "mean_evac_min": 206.33,
+        "cvar_90_min": 392.18,
+        "p95_tail_min": 376.29
+      },
+      {
+        "lambda": 0.5,
+        "alpha": 0.9,
+        "survival_rate_pct": 6.52,
+        "mean_evac_min": 206.53,
+        "cvar_90_min": 392.7,
+        "p95_tail_min": 377.04
+      },
+      {
+        "lambda": 1.0,
+        "alpha": 0.9,
+        "survival_rate_pct": 6.52,
+        "mean_evac_min": 206.53,
+        "cvar_90_min": 392.7,
+        "p95_tail_min": 377.04
+      },
+      {
+        "lambda": 2.0,
+        "alpha": 0.9,
+        "survival_rate_pct": 6.84,
+        "mean_evac_min": 208.29,
+        "cvar_90_min": 408.62,
+        "p95_tail_min": 389.35
+      },
+      {
+        "lambda": 3.0,
+        "alpha": 0.9,
+        "survival_rate_pct": 6.84,
+        "mean_evac_min": 208.29,
+        "cvar_90_min": 408.62,
+        "p95_tail_min": 389.35
+      },
+      {
+        "lambda": 5.0,
+        "alpha": 0.9,
+        "survival_rate_pct": 6.84,
+        "mean_evac_min": 208.29,
+        "cvar_90_min": 408.62,
+        "p95_tail_min": 389.35
+      }
+    ],
+    "wayanad": [
+      {
+        "lambda": 0.0,
+        "alpha": 0.9,
+        "survival_rate_pct": 6.78,
+        "mean_evac_min": 33.68,
+        "cvar_90_min": 77.49,
+        "p95_tail_min": 70.39
+      },
+      {
+        "lambda": 0.5,
+        "alpha": 0.9,
+        "survival_rate_pct": 6.58,
+        "mean_evac_min": 33.76,
+        "cvar_90_min": 77.22,
+        "p95_tail_min": 69.95
+      },
+      {
+        "lambda": 1.0,
+        "alpha": 0.9,
+        "survival_rate_pct": 6.7,
+        "mean_evac_min": 33.78,
+        "cvar_90_min": 77.22,
+        "p95_tail_min": 69.95
+      },
+      {
+        "lambda": 2.0,
+        "alpha": 0.9,
+        "survival_rate_pct": 6.6,
+        "mean_evac_min": 33.8,
+        "cvar_90_min": 77.27,
+        "p95_tail_min": 69.95
+      },
+      {
+        "lambda": 3.0,
+        "alpha": 0.9,
+        "survival_rate_pct": 6.6,
+        "mean_evac_min": 33.8,
+        "cvar_90_min": 77.27,
+        "p95_tail_min": 69.95
+      },
+      {
+        "lambda": 5.0,
+        "alpha": 0.9,
+        "survival_rate_pct": 6.54,
+        "mean_evac_min": 34.24,
+        "cvar_90_min": 81.44,
+        "p95_tail_min": 75.28
+      }
+    ]
+  },
+  "quantile_alpha_sweep": [
+    {
+      "lambda": 2.5,
+      "alpha": 0.8,
+      "survival_rate_pct": 6.4,
+      "mean_evac_min": 208.81,
+      "cvar_90_min": 399.09,
+      "p95_tail_min": 383.02
+    },
+    {
+      "lambda": 2.5,
+      "alpha": 0.9,
+      "survival_rate_pct": 6.5,
+      "mean_evac_min": 208.62,
+      "cvar_90_min": 409.18,
+      "p95_tail_min": 389.46
+    },
+    {
+      "lambda": 2.5,
+      "alpha": 0.95,
+      "survival_rate_pct": 6.9,
+      "mean_evac_min": 209.13,
+      "cvar_90_min": 409.8,
+      "p95_tail_min": 389.46
+    }
+  ],
+  "h3_resolution_sweep": [
+    {
+      "h3_res": 7,
+      "cell_area_km2": 5.16,
+      "num_h3_cells": 123,
+      "pipeline_latency_ms": 547.73,
+      "survival_rate_pct": 5.92,
+      "mean_evac_min": 210.62,
+      "cvar_90_min": 408.48
+    },
+    {
+      "h3_res": 8,
+      "cell_area_km2": 0.74,
+      "num_h3_cells": 270,
+      "pipeline_latency_ms": 609.43,
+      "survival_rate_pct": 6.76,
+      "mean_evac_min": 208.33,
+      "cvar_90_min": 408.79
+    },
+    {
+      "h3_res": 9,
+      "cell_area_km2": 0.11,
+      "num_h3_cells": 359,
+      "pipeline_latency_ms": 595.56,
+      "survival_rate_pct": 7.3,
+      "mean_evac_min": 206.34,
+      "cvar_90_min": 406.58
+    }
+  ]
+}

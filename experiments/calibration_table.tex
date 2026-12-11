@@ -1,0 +1,18 @@
+\begin{table}[t]
+\centering
+\caption{Zero-Shot Uncertainty Calibration Across Cross-Biome Disaster Corridors}
+\label{tab:calibration}
+\begin{tabular}{llcccc}
+\toprule
+\textbf{Transfer Direction} & \textbf{Model} & \textbf{NLL} $\downarrow$ & \textbf{CRPS} $\downarrow$ & \textbf{PICP-90 (\%)} & \textbf{ECE} $\downarrow$ \\
+\midrule
+UK $\rightarrow$ WY & Det. GCN (Fixed $\sigma$) & -0.679 & 0.164 & 89.1 & 0.082 \\
+UK $\rightarrow$ WY & MC-Dropout ST-GAT & -0.700 & 0.169 & 95.0 & 0.086 \\
+UK $\rightarrow$ WY & Deep Ensemble ST-GAT & -0.705 & 0.168 & 94.7 & 0.091 \\
+\midrule
+WY $\rightarrow$ UK & Det. GCN (Fixed $\sigma$) & 0.975 & 0.332 & 58.3 & 0.230 \\
+WY $\rightarrow$ UK & MC-Dropout ST-GAT & -0.230 & 0.270 & 87.0 & 0.025 \\
+WY $\rightarrow$ UK & Deep Ensemble ST-GAT & -0.179 & 0.274 & 82.2 & 0.070 \\
+\bottomrule
+\end{tabular}
+\end{table}
