@@ -21,3 +21,5 @@ pytest
 mangum
 
 httpx2
+
+matplotlib
