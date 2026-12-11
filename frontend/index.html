@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cloud-Native Disaster Spatial Decision Support System</title>
+  <title>Multi-Sensor Cloud-Native Disaster SDSS</title>
   <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <style>
@@ -11,14 +11,18 @@
     body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0b1120; color: #f8fafc; }
     #map { position: absolute; inset: 0; }
     .panel {
-      position: absolute; top: 16px; left: 16px; z-index: 10; width: 370px;
+      position: absolute; top: 16px; left: 16px; z-index: 10; width: 390px;
       background: rgba(15, 23, 42, 0.94); border: 1px solid #334155;
-      border-radius: 10px; padding: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      border-radius: 10px; padding: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.55);
     }
     h2 { margin: 0 0 4px 0; font-size: 16px; color: #f8fafc; }
-    .sub { font-size: 12px; color: #94a3b8; margin-bottom: 12px; }
+    .sub { font-size: 11.5px; color: #94a3b8; margin-bottom: 12px; }
     .control { margin-bottom: 10px; }
     .control label { display: flex; justify-content: space-between; font-size: 12px; color: #cbd5e1; margin-bottom: 4px; }
+    select {
+      width: 100%; padding: 7px 8px; border-radius: 6px; border: 1px solid #475569;
+      background: #1e293b; color: #f8fafc; font-size: 12px;
+    }
     input[type="range"] { width: 100%; accent-color: #10b981; }
     .btn-group { display: flex; gap: 8px; margin: 10px 0; }
     button {
@@ -26,20 +30,38 @@
       background: #1e293b; color: #e2e8f0; font-size: 12px; cursor: pointer;
     }
     button.active { border-color: #38bdf8; background: #0c4a6e; color: #ffffff; font-weight: 600; }
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12px; }
-    th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid #1e293b; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
+    th, td { text-align: left; padding: 5px 4px; border-bottom: 1px solid #1e293b; }
     th { color: #94a3b8; font-weight: 600; }
     .red { color: #f87171; font-weight: 600; }
     .green { color: #34d399; font-weight: 600; }
-    .legend { display: flex; gap: 12px; font-size: 11px; color: #94a3b8; margin-top: 10px; }
+    .telemetry-tag { margin-top: 8px; font-size: 11px; color: #38bdf8; }
+    .legend { display: flex; gap: 12px; font-size: 11px; color: #94a3b8; margin-top: 8px; }
     .dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; }
   </style>
 </head>
 <body>
   <div id="map"></div>
   <div class="panel">
-    <h2>ST-GAT + CVaR Disaster Router</h2>
-    <div class="sub">AWS DynamoDB H3 + Copernicus DEM + Sentinel-2 COGs</div>
+    <h2>ST-GATv2 + CVaR Disaster Router</h2>
+    <div class="sub">Sentinel-1 SAR + Sentinel-2 + DEM &bull; AWS DynamoDB H3</div>
+
+    <div class="control">
+      <label><span>Disaster Study Corridor:</span></label>
+      <select id="regionSelect" onchange="switchRegion()">
+        <option value="uttarakhand">Uttarakhand — 2023 Himalayan Floods (978 edges)</option>
+        <option value="wayanad">Wayanad — 2024 Western Ghats Landslides (18,809 edges)</option>
+      </select>
+    </div>
+
+    <div class="control">
+      <label><span>H3 Hexagon Layer:</span></label>
+      <select id="layerSelect" onchange="updateHexLayerStyle()">
+        <option value="mean_hazard">Fused Multi-Sensor Hazard Index</option>
+        <option value="sar_flood_drop">Sentinel-1 C-Band SAR Backscatter Drop</option>
+        <option value="uncertainty">Sensor &amp; Cloud-Occlusion Uncertainty</option>
+      </select>
+    </div>
 
     <div class="control">
       <label><span>Risk Aversion (&lambda;):</span><strong id="lamVal">2.0</strong></label>
@@ -47,7 +69,7 @@
     </div>
 
     <div class="control">
-      <label><span>Monsoon Cloudburst Intensity:</span><strong id="sevVal">1.4x</strong></label>
+      <label><span>Monsoon Cloudburst Severity:</span><strong id="sevVal">1.4x</strong></label>
       <input id="sevSlider" type="range" min="0.8" max="2.6" step="0.2" value="1.4" />
     </div>
 
@@ -56,19 +78,19 @@
       <button id="btnDest" onclick="setClickMode('dest')">Click Map: Set Target</button>
     </div>
 
-    <div id="metrics" style="font-size:12px;color:#94a3b8;">Streaming AWS DynamoDB &amp; DEM telemetry...</div>
+    <div id="metrics" style="font-size:12px;color:#94a3b8;">Querying AWS DynamoDB &amp; ST-GATv2...</div>
+    <div id="sysStatus" class="telemetry-tag"></div>
 
     <div class="legend">
       <span><i class="dot" style="background:#ef4444;"></i>Dijkstra Shortest</span>
-      <span><i class="dot" style="background:#10b981;"></i>CVaR Safe Route</span>
-      <span><i class="dot" style="background:#f59e0b;"></i>H3 Hazard</span>
+      <span><i class="dot" style="background:#10b981;"></i>ST-GAT CVaR Route</span>
+      <span><i class="dot" style="background:#f59e0b;"></i>H3 Telemetry</span>
     </div>
   </div>
 
   <script>
     let clickMode = "orig";
-    let orig = { lat: 30.285, lon: 78.985 };
-    let dest = { lat: 30.460, lon: 79.250 };
+    let customCoords = null;
     let origMarker = null;
     let destMarker = null;
 
@@ -78,6 +100,21 @@
       document.getElementById("btnDest").classList.toggle("active", mode === "dest");
     }
 
+    function switchRegion() {
+      customCoords = null;
+      document.getElementById("metrics").innerText = "Loading multi-region graph & AWS DynamoDB partition...";
+      refreshRoutes(true);
+    }
+
+    function updateHexLayerStyle() {
+      if (!map.getLayer("hazard-fill")) return;
+      const prop = document.getElementById("layerSelect").value;
+      const palette = prop === "uncertainty"
+        ? ["interpolate", ["linear"], ["get", prop], 0.05, "#1e293b", 0.25, "#0284c7", 0.50, "#a855f7"]
+        : ["interpolate", ["linear"], ["get", prop], 0.05, "#1e293b", 0.25, "#d97706", 0.45, "#dc2626"];
+      map.setPaintProperty("hazard-fill", "fill-color", palette);
+    }
+
     const map = new maplibregl.Map({
       container: "map",
       style: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
@@ -85,15 +122,30 @@
       zoom: 10.3
     });
 
-    async function refreshRoutes() {
+    async function refreshRoutes(flyToRegion = false) {
+      const region = document.getElementById("regionSelect").value;
       const lam = document.getElementById("lamSlider").value;
       const sev = document.getElementById("sevSlider").value;
-      const url = `/api/telemetry?lambda_risk=${lam}&severity=${sev}&orig_lat=${orig.lat}&orig_lon=${orig.lon}&dest_lat=${dest.lat}&dest_lon=${dest.lon}`;
+
+      let url = `/api/telemetry?region=${region}&lambda_risk=${lam}&severity=${sev}`;
+      if (customCoords) {
+        url += `&orig_lat=${customCoords.orig.lat}&orig_lon=${customCoords.orig.lon}&dest_lat=${customCoords.dest.lat}&dest_lon=${customCoords.dest.lon}`;
+      }
 
       try {
         const res = await fetch(url);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
+
+        if (!customCoords) {
+          customCoords = {
+            orig: { lat: data.region_meta.orig[0], lon: data.region_meta.orig[1] },
+            dest: { lat: data.region_meta.dest[0], lon: data.region_meta.dest[1] }
+          };
+        }
+        if (flyToRegion) {
+          map.flyTo({ center: data.region_meta.center, zoom: data.region_meta.zoom, duration: 900 });
+        }
 
         const dijkstraGeo = { type: "Feature", geometry: { type: "LineString", coordinates: data.routes.baseline_dijkstra.coordinates }};
         const cvarGeo = { type: "Feature", geometry: { type: "LineString", coordinates: data.routes.cvar_stgat_route.coordinates }};
@@ -113,7 +165,7 @@
           });
           map.addLayer({
             id: "hazard-outline", type: "line", source: "hazards",
-            paint: { "line-color": "#475569", "line-width": 0.6, "line-opacity": 0.5 }
+            paint: { "line-color": "#475569", "line-width": 0.5, "line-opacity": 0.45 }
           });
 
           map.addSource("dijkstra", { type: "geojson", data: dijkstraGeo });
@@ -128,6 +180,7 @@
             paint: { "line-color": "#10b981", "line-width": 5 }
           });
         }
+        updateHexLayerStyle();
 
         if (origMarker) origMarker.remove();
         if (destMarker) destMarker.remove();
@@ -140,38 +193,42 @@
           <table>
             <thead><tr><th>Metric</th><th class="red">Dijkstra</th><th class="green">ST-GAT CVaR</th></tr></thead>
             <tbody>
-              <tr><td>Segments</td><td>${b.num_segments}</td><td>${s.num_segments}</td></tr>
+              <tr><td>Road Segments</td><td>${b.num_segments}</td><td>${s.num_segments}</td></tr>
               <tr><td>Nominal Time</td><td>${(b.nominal_time_sec/60).toFixed(1)} min</td><td>${(s.nominal_time_sec/60).toFixed(1)} min</td></tr>
               <tr><td>Expected Time</td><td class="red">${(b.expected_disaster_time_sec/60).toFixed(1)} min</td><td class="green">${(s.expected_disaster_time_sec/60).toFixed(1)} min</td></tr>
               <tr><td>CVaR-90 Tail</td><td class="red">${(b.cvar_90_time_sec/60).toFixed(1)} min</td><td class="green">${(s.cvar_90_time_sec/60).toFixed(1)} min</td></tr>
               <tr><td>Peak Hazard</td><td class="red">${b.peak_segment_hazard}</td><td class="green">${s.peak_segment_hazard}</td></tr>
+              <tr><td>Epistemic &sigma;</td><td>${b.mean_epistemic_std}</td><td>${s.mean_epistemic_std}</td></tr>
             </tbody>
           </table>
         `;
+        document.getElementById("sysStatus").innerText =
+          `${data.telemetry_source} | API: ${data.latency_ms.end_to_end_api_ms} ms (${data.latency_ms.execution_mode})`;
       } catch (err) {
-        document.getElementById("metrics").innerHTML = `<span class="red">API Error: ${err.message} (check Uvicorn terminal)</span>`;
+        document.getElementById("metrics").innerHTML = `<span class="red">API Error: ${err.message}</span>`;
       }
     }
 
     map.on("load", () => {
-      refreshRoutes();
+      refreshRoutes(false);
       map.on("click", (e) => {
+        if (!customCoords) return;
         if (clickMode === "orig") {
-          orig = { lat: e.lngLat.lat, lon: e.lngLat.lng };
+          customCoords.orig = { lat: e.lngLat.lat, lon: e.lngLat.lng };
         } else {
-          dest = { lat: e.lngLat.lat, lon: e.lngLat.lng };
+          customCoords.dest = { lat: e.lngLat.lat, lon: e.lngLat.lng };
         }
-        refreshRoutes();
+        refreshRoutes(false);
       });
     });
 
     document.getElementById("lamSlider").addEventListener("input", (e) => {
       document.getElementById("lamVal").innerText = e.target.value;
-      refreshRoutes();
+      refreshRoutes(false);
     });
     document.getElementById("sevSlider").addEventListener("input", (e) => {
       document.getElementById("sevVal").innerText = e.target.value + "x";
-      refreshRoutes();
+      refreshRoutes(false);
     });
   </script>
 </body>

@@ -1,0 +1,32 @@
+{
+  "io_efficiency": {
+    "uttarakhand": {
+      "full_archive_mb": 31731.83,
+      "streamed_cog_mb": 1455.36,
+      "bandwidth_savings_pct": 95.41,
+      "h3_res8_cells": 1725
+    },
+    "wayanad": {
+      "full_archive_mb": 32843.44,
+      "streamed_cog_mb": 741.43,
+      "bandwidth_savings_pct": 97.74,
+      "h3_res8_cells": 1453
+    }
+  },
+  "serverless_latency": {
+    "uttarakhand": {
+      "dynamodb_query_ms": 3629.75,
+      "stgat_mc_inference_ms": 177.54,
+      "cold_start_total_ms": 4276.93,
+      "warm_mean_ms": 120.52,
+      "warm_p95_ms": 132.33
+    },
+    "wayanad": {
+      "dynamodb_query_ms": 3015.54,
+      "stgat_mc_inference_ms": 1858.37,
+      "cold_start_total_ms": 8951.4,
+      "warm_mean_ms": 2278.29,
+      "warm_p95_ms": 2431.36
+    }
+  }
+}

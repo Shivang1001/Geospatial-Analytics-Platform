@@ -17,3 +17,7 @@ uvicorn
 planetary-computer
 
 pytest
+
+mangum
+
+httpx2
