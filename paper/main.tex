@@ -1,68 +1,219 @@
 \documentclass[journal]{IEEEtran}
-\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
 \usepackage{booktabs}
 \usepackage{graphicx}
+\usepackage{multirow}
 \usepackage{hyperref}
+\usepackage{cite}
+
+\newtheorem{proposition}{Proposition}
 
 \begin{document}
 
-\title{Uncertainty-Aware Spatio-Temporal Graph Attention and CVaR Stochastic Routing on Cloud-Native Earth Observation Streams}
+\title{Cloud-Native Multi-Sensor Earth Observation Fusion and Uncertainty-Aware Spatio-Temporal Graph Attention for Risk-Averse Disaster Routing}
 
 \author{Shivang%
-\thanks{Department of Computer Science and Engineering, Chandigarh University / IIT Roorkee Collaborative Capstone.}}
+\thanks{Shivang is with the Department of Computer Science and Engineering, Chandigarh University / Indian Institute of Technology Roorkee, India.}}
 
 \maketitle
 
 \begin{abstract}
-Rapid post-disaster emergency routing in mountainous terrain is severely degraded by flash floods, rainfall-induced landslides, and satellite observation noise. Existing Spatial Decision Support Systems (SDSS) rely either on static post-event raster maps or deterministic shortest-path algorithms that fail when remote sensing estimates carry high epistemic uncertainty. We present a serverless, cloud-native geospatial analytics framework that streams Cloud-Optimized GeoTIFF (COG) windows from Sentinel-2 Level-2A and Copernicus 30\,m Digital Elevation Models (DEM) via SpatioTemporal Asset Catalog (STAC) range requests into an Uber H3 hexagonal grid persisted on Amazon DynamoDB. Using this multi-hazard telemetry, we formulate a Monte Carlo Dropout Spatio-Temporal Graph Attention Network (ST-GAT) trained with heteroscedastic Gaussian Negative Log-Likelihood loss to predict road-segment delay distributions $(\hat{\mu}_e, \hat{\sigma}_e^2)$, coupled with a Conditional Value-at-Risk ($\text{CVaR}_{0.90}$) stochastic shortest-path optimizer. Evaluated on the Rudraprayag--Chamoli Himalayan road network in Uttarakhand, India, our cloud-native pipeline reduces satellite data transfer overhead by $>97\%$ via COG window streaming while increasing emergency mission survival rates and reducing 95th-percentile tail evacuation delays across $6{,}000$ simulated monsoon cloudburst scenarios.
+Post-disaster emergency routing in mountainous regions is severely compromised by compound hydro-geological hazards, persistent monsoon cloud cover, and uncalibrated travel-time estimates. Conventional Spatial Decision Support Systems (SDSS) rely either on batch-downloaded satellite archives or deterministic shortest-path heuristics that fail when remote sensing observations carry high epistemic uncertainty or when steep valley roads suffer heavy-tailed washout shocks. We present a zero-storage, serverless geospatial analytics framework that streams bounded windows from Cloud-Optimized GeoTIFFs (COGs) across Sentinel-1 C-band Synthetic Aperture Radar (SAR), Sentinel-2 Level-2A optical imagery, and Copernicus 30\,m Digital Elevation Models (DEM) via SpatioTemporal Asset Catalog (STAC) HTTP range requests into a composite-key Uber H3 hexagonal grid persisted on Amazon DynamoDB. Using this fused multi-sensor telemetry, we formulate a heteroscedastic Spatio-Temporal Graph Attention Network (\texttt{ST-GATv2}) that decomposes predictive travel-time uncertainty into aleatoric sensor noise and epistemic structural variance via Monte Carlo Dropout, coupled with a Conditional Value-at-Risk ($\text{CVaR}_{\alpha}$) stochastic shortest-path optimizer. Evaluated across two topographically distinct Indian disaster corridors---the Rudraprayag--Chamoli Himalayan corridor during the July 2023 floods ($|V|=433, |E|=978$) and the Chooralmala--Nilambur Western Ghats corridor during the July 2024 landslides ($|V|=8{,}113, |E|=18{,}809$)---our cloud-native pipeline reduces multi-sensor satellite data transfer by $95.41\%$--$97.74\%$ while executing warm-cache stochastic routing in $216.6\,\text{ms}$. In cross-biome zero-shot transfer (Wayanad $\rightarrow$ Uttarakhand), MC-Dropout \texttt{ST-GATv2} reduces hotspot delay MAE by $25.2\%$ and Expected Calibration Error by $89.0\%$ ($0.0252$ vs.\ $0.2295$) relative to an uncalibrated Graph Convolutional baseline, while $\text{CVaR}_{0.90}$ routing lowers worst-decile evacuation delays by $15.9\%$ over static Dijkstra.
 \end{abstract}
 
 \begin{IEEEkeywords}
-Cloud-Native Geospatial, Graph Attention Networks, Conditional Value-at-Risk (CVaR), Disaster Routing, Cloud-Optimized GeoTIFF, H3 Spatial Indexing.
+Cloud-native geospatial analytics, Graph Attention Networks, Conditional Value-at-Risk (CVaR), Sentinel-1 SAR, Cloud-Optimized GeoTIFF, H3 discrete global grid, disaster routing.
 \end{IEEEkeywords}
 
 \section{Introduction}
-Himalayan transport corridors experience compound hydro-geological hazards during the Indian Summer Monsoon, where riverine inundation and steep-slope debris flows sever critical arterial highways. Traditional disaster GIS workflows download full multi-spectral satellite scenes, run offline segmentation, and compute deterministic shortest paths (e.g., Dijkstra's algorithm). This paradigm suffers from three bottlenecks: (i) high storage and egress latency when ingesting full GeoTIFF archives, (ii) uncalibrated deterministic edge weights that ignore remote sensing uncertainty under partial cloud cover or DEM slope quantization, and (iii) vulnerability to heavy-tailed road washouts.
+Extreme hydrometeorological events in steep mountainous terrain trigger cascading riverine floods, debris flows, and bridge washouts that rapidly sever critical transport lifelines \cite{diehr2025, handwerger2022}. During the July 2023 monsoon in Uttarakhand (Western Himalayas) and the July 2024 cloudburst in Wayanad (Western Ghats), arterial road closures isolated mountain communities and delayed emergency medical dispatch. Effective post-event routing requires two tightly coupled capabilities: (i) low-latency ingestion of multi-sensor Earth Observation (EO) imagery capable of penetrating monsoon cloud cover, and (ii) stochastic path optimization that accounts for predictive uncertainty rather than treating noisy remote sensing outputs as deterministic edge weights \cite{shahabi2014}.
 
-To address these gaps, we make three contributions:
+Despite rapid advances in planetary-scale cloud EO platforms \cite{gorelick2017, gomes2020} and graph-based traffic forecasting \cite{jiang2022}, operational disaster routing frameworks face four persistent limitations:
 \begin{enumerate}
-    \item \textbf{Zero-Storage Cloud-Native EO Ingestion:} An event-driven STAC pipeline streaming bounded windows from AWS Open Data (\texttt{sentinel-cogs} and \texttt{cop-dem-glo-30}) into resolution-8 H3 hexagonal cells on DynamoDB.
-    \item \textbf{Heteroscedastic ST-GAT Delay Modeling:} A \texttt{GATv2}-based edge-regression network capturing spatial spillover across road intersections while decomposing aleatoric and epistemic uncertainty via Monte Carlo Dropout.
-    \item \textbf{Risk-Averse $\text{CVaR}_{\alpha}$ Evacuation Routing:} A stochastic routing formulation that penalizes upper-tail travel time variance rather than expected delay alone.
+    \item \textbf{Raster Egress and Storage Overhead:} Downloading full multi-spectral Sentinel-2 and C-band Sentinel-1 scenes ($>30\,\text{GB}$ per multi-temporal event stack) incurs prohibitive network latency and cloud storage costs before spatial analytics can begin.
+    \item \textbf{Monsoon Cloud Occlusion:} Optical water and vegetation indices \cite{mcfeeters1996, xu2006, mondini2011} suffer widespread pixel dropouts during peak monsoon storms, precisely when emergency routing is most urgent.
+    \item \textbf{Uncalibrated Point Predictions:} Deterministic Graph Neural Networks (GNNs) \cite{kipf2017, yu2018} output point travel-time estimates without distinguishing irreducible sensor/cloud noise (aleatoric uncertainty) from out-of-distribution structural unfamiliarity (epistemic uncertainty) \cite{kendall2017}.
+    \item \textbf{Vulnerability to Tail Washouts:} Expected-value shortest-path routing underestimates heavy-tailed road blockages where a single collapsed bridge or debris-choked canyon segment causes catastrophic mission failure \cite{rockafellar2000}.
 \end{enumerate}
+
+To overcome these bottlenecks, we design and evaluate an end-to-end cloud-native disaster SDSS making four primary contributions:
+\begin{itemize}
+    \item \textbf{Zero-Storage Multi-Sensor STAC/COG Pipeline:} An event-driven ingestion engine that queries STAC catalogs and streams bounded Area-of-Interest (AOI) windows from Sentinel-1 Radiometrically Terrain-Corrected (RTC) SAR, Sentinel-2 L2A optical bands, and Copernicus 30\,m DEM COGs via HTTP range requests into a composite-key Uber H3 grid on Amazon DynamoDB, eliminating intermediate raster object storage.
+    \item \textbf{Cloud-Adaptive All-Weather Hazard Fusion:} A pixel-to-hexagon fusion scheme combining specular SAR backscatter drops ($\Delta\gamma^0_{\text{VV}}$), cross-polarized volume scattering shifts ($|\Delta\gamma^0_{\text{VH}}|$), optical flood/landslide change ($\Delta\text{MNDWI}$, $\Delta\text{NDVI}$), and terrain slope gradients, dynamically shifting sensor weights toward C-band SAR under heavy optical cloud occlusion.
+    \item \textbf{Decomposed-Uncertainty \texttt{ST-GATv2}:} An edge-conditioned Graph Attention Network \cite{brody2022} incorporating 1-hop H3 upslope debris spillover and OpenStreetMap infrastructure fragility, trained with heteroscedastic Gaussian Negative Log-Likelihood (NLL) and evaluated with Monte Carlo Dropout \cite{gal2016} to separate aleatoric and epistemic delay variance.
+    \item \textbf{Cross-Biome Zero-Shot Validation and $\text{CVaR}_{\alpha}$ Routing:} Empirical validation across two distinct mountain biomes (Uttarakhand and Wayanad), demonstrating calibrated zero-shot transfer and formalizing a risk-averse $\text{CVaR}_{\alpha}$ shortest-path solver with $O(M|E| + |E|\log|V|)$ complexity.
+\end{itemize}
+
+\section{Related Work}
+
+\subsection{Cloud-Native Earth Observation and Discrete Global Grids}
+Traditional remote sensing workflows follow a download-and-process paradigm that scales poorly for rapid disaster response. Cloud-native geospatial standards---specifically SpatioTemporal Asset Catalogs (STAC) paired with internally tiled Cloud-Optimized GeoTIFFs (COGs)---enable HTTP range requests so clients retrieve only the byte ranges intersecting a target bounding box \cite{gomes2020}. To index heterogeneous multi-sensor rasters alongside vector road networks without repeated spatial joins, Discrete Global Grid Systems (DGGS) partition the Earth into equal-area hierarchical cells \cite{sahr2003}. Uber's hexagonal H3 index offers uniform adjacency across all six neighbors, making it well suited for modeling isotropic upslope debris spillover onto valley transport corridors.
+
+\subsection{Multi-Sensor Flood and Landslide Mapping}
+Optical indices such as the Modified Normalized Difference Water Index (MNDWI) \cite{xu2006} and Normalized Difference Vegetation Index (NDVI) \cite{mondini2011} accurately delineate surface inundation and canopy stripping under clear skies, but fail under persistent tropical and orographic cloud cover. C-band Synthetic Aperture Radar from Sentinel-1 penetrates cloud cover and captures both specular water reflection (sharp drops in co-polarized VV backscatter) \cite{twele2016, bonafilia2020} and rough landslide debris accumulation (perturbations in cross-polarized VH backscatter on steep slopes) \cite{handwerger2022}. Fusing SAR and optical change signals with 30\,m DEM terrain derivatives provides all-weather hazard observability while preserving high spatial specificity during clear intervals.
+
+\subsection{Graph Neural Networks and Risk-Averse Routing}
+Spatio-temporal GNNs such as STGCN \cite{yu2018}, Graph WaveNet \cite{wu2019}, and Graph Attention Networks \cite{velickovic2018, brody2022} have become standard architectures for modeling network-wide traffic propagation \cite{jiang2022}. However, standard traffic models assume dense inductive loop detectors and stationary congestion regimes, whereas post-disaster networks suffer sparse sensor coverage and non-stationary structural damage \cite{gupta2019}. In operations research, Conditional Value-at-Risk ($\text{CVaR}_{\alpha}$) provides a coherent, convex risk measure targeting upper-tail loss distributions \cite{rockafellar2000}. Table~\ref{tab:lit_matrix} positions our framework against existing disaster GIS, cloud EO, and GNN routing literature.
+
+\begin{table*}[t]
+\centering
+\caption{Comparative Positioning of the Proposed Framework Against Existing Disaster GIS, Cloud EO, and GNN Routing Approaches}
+\label{tab:lit_matrix}
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{System / Paradigm} & \textbf{Cloud-Native COG} & \textbf{All-Weather SAR} & \textbf{H3 DGGS} & \textbf{Edge-Attentive} & \textbf{Decomposed} & \textbf{Tail-Risk} \\
+ & \textbf{Range Streaming} & \textbf{+ Optical Fusion} & \textbf{Indexing} & \textbf{GNN (\texttt{GATv2})} & \textbf{Uncertainty} & \textbf{$\text{CVaR}_{\alpha}$ Routing} \\
+\midrule
+Static Disaster GIS / Evacuation \cite{miller2013, shahabi2014} & No & No & No & No & No & Partial \\
+Batch EO Flood/Landslide Mapping \cite{twele2016, handwerger2022} & No & Yes & No & No & No & No \\
+Cloud EO Platforms (GEE / Cubes) \cite{gorelick2017, gomes2020} & Partial & Yes & Optional & No & No & No \\
+Deterministic GNN Traffic Models \cite{yu2018, wu2019, brody2022} & No & No & No & Yes & No & No \\
+AI-Powered GIS Resilience \cite{diehr2025} & Partial & Partial & Optional & Partial & No & No \\
+\midrule
+\textbf{Proposed \texttt{ST-GATv2} + $\text{CVaR}_{\alpha}$ SDSS} & \textbf{Yes ($0$\,MB S3)} & \textbf{Yes} & \textbf{Yes ($r \in \{7,8,9\}$)} & \textbf{Yes} & \textbf{Yes (Epi + Ale)} & \textbf{Yes} \\
+\bottomrule
+\end{tabular}
+\end{table*}
 
 \section{Methodology}
 
-\subsection{Cloud-Native Multi-Hazard Fusion}
-Given an Area of Interest (AOI) bounding box $\mathcal{B}$, our STAC client queries low-cloud Sentinel-2 L2A assets and performs HTTP range requests to read Green ($B_{03}$) and Near-Infrared ($B_{08}$) windows, computing the Normalized Difference Water Index $\text{NDWI} = (B_{03}-B_{08})/(B_{03}+B_{08})$. Simultaneously, terrain gradient magnitudes $(\partial z/\partial x, \partial z/\partial y)$ extracted from Copernicus 30\,m DEM tiles yield slope angle $\theta$ and landslide susceptibility $H_{\text{slope}} = \text{clip}((\theta - 15^\circ)/35^\circ, 0, 1)$. Pixel scores are aggregated into Uber H3 cells ($r=8$, $\approx 0.74\,\text{km}^2$), recording mean hazard $\bar{h}_c$ and intra-cell dispersion $\sigma_c$.
+\subsection{Zero-Storage Multi-Sensor EO Ingestion and H3 Fusion}
+Given an Area of Interest (AOI) bounding box $\mathcal{B} = [\lambda_{\min}, \phi_{\min}, \lambda_{\max}, \phi_{\max}]$, a pre-event baseline window $\mathcal{T}_{\text{pre}}$, and a post-disaster window $\mathcal{T}_{\text{post}}$, our ingestion service queries STAC endpoints for Sentinel-2 Level-2A (\texttt{sentinel-2-l2a}), Sentinel-1 Radiometrically Terrain-Corrected SAR (\texttt{sentinel-1-rtc}), and Copernicus 30\,m DEM (\texttt{cop-dem-glo-30}) assets. Rather than downloading full GeoTIFF granules, GDAL \texttt{/vsicurl/} range requests stream only the internal TIFF tiles intersecting $\mathcal{B}$ and reproject them onto a common WGS84 grid of resolution $\Delta \approx 30\,\text{m}$.
 
-\subsection{Uncertainty-Aware ST-GAT}
-Let $G=(V, E)$ denote the directed road network extracted from OpenStreetMap, where each edge $e=(u,v)\in E$ carries physical length, nominal travel time $t_e^0$, and H3 multi-hazard features $\mathbf{a}_e \in \mathbb{R}^5$. Two stacked \texttt{GATv2Conv} layers compute node embeddings $\mathbf{h}_v$, and an edge readout MLP predicts delay shift and log-variance trained under heteroscedastic Gaussian Negative Log-Likelihood:
+For optical scenes, Scene Classification Layer (SCL) masks retain valid surface classes $\mathcal{V}_{\text{SCL}} = \{4, 5, 6, 7, 11\}$ to form cloud-masked median composites. We compute pre/post MNDWI and NDVI shifts:
+\begin{align}
+\Delta\text{MNDWI} &= \text{clip}\left(\text{MNDWI}_{\text{post}} - \text{MNDWI}_{\text{pre}},\, 0,\, 1\right), \\
+\Delta\text{NDVI}_{\text{slope}} &= \text{clip}\left(\text{NDVI}_{\text{pre}} - \text{NDVI}_{\text{post}},\, 0,\, 1\right) \cdot S(\theta),
+\end{align}
+where $S(\theta) = \text{clip}((\theta - 15^\circ)/35^\circ, 0, 1)$ normalizes terrain slope angle $\theta = \arctan\|\nabla z\|_{\text{DEM}}$ derived from the 30\,m elevation surface $z$. Optical observation uncertainty is quantified directly from clear-sky pixel availability $r_{\text{clear}} \in [0, 1]$ as $u_{\text{opt}} = \text{clip}(1 - r_{\text{clear}}, 0.02, 1.0)$.
+
+For all-weather C-band SAR passes, linear backscatter intensities $\gamma^0_{\text{VV}}$ and $\gamma^0_{\text{VH}}$ are averaged across passes before logarithmic conversion to decibels ($\gamma^0_{\text{dB}} = 10\log_{10}\gamma^0$), preventing Jensen's inequality bias. Specular flood surge $F_{\text{SAR}}$ and steep-slope debris disturbance $L_{\text{SAR}}$ are extracted as:
+\begin{align}
+F_{\text{SAR}} &= \text{clip}\left(\frac{\gamma^0_{\text{VV,pre}} - \gamma^0_{\text{VV,post}}}{6.0},\, 0,\, 1\right), \\
+L_{\text{SAR}} &= \text{clip}\left(\frac{|\gamma^0_{\text{VH,post}} - \gamma^0_{\text{VH,pre}}|}{5.0},\, 0,\, 1\right) \cdot \left(0.4 + 0.6 S(\theta)\right).
+\end{align}
+
+Pixels are aggregated into Uber H3 hexagonal cells $c \in \mathcal{C}_r$ at resolution $r \in \{7, 8, 9\}$. When valid SAR coverage exceeds $25\%$ within cell $c$, we compute a cloud-adaptive fused hazard index $\bar{h}_c$:
 \begin{equation}
-\mathcal{L}_{\text{NLL}} = \frac{1}{|E|}\sum_{e \in E} \left( \frac{1}{2}\log \hat{\sigma}_e^2 + \frac{(y_e - \hat{\mu}_e)^2}{2\hat{\sigma}_e^2} \right).
+\bar{h}_c = (1 - w_{\text{SAR}})\,\bar{h}_{c,\text{opt}} + w_{\text{SAR}}\,\bar{h}_{c,\text{SAR}}, \quad w_{\text{SAR}} = \text{clip}(0.45 + 0.40\,u_{\text{opt}},\, 0.45,\, 0.85),
 \end{equation}
-At inference, $K=15$ stochastic MC-Dropout forward passes yield total predictive variance $\hat{\sigma}_{\text{tot},e}^2 = \text{Var}(\hat{\mu}_e^{(k)}) + \frac{1}{K}\sum_{k=1}^K (\hat{\sigma}_e^{(k)})^2$.
+and attenuate epistemic sensor uncertainty proportionally to dual-sensor coverage. The resulting hexagonal telemetry is persisted in Amazon DynamoDB using a composite partition-and-sort key (\texttt{region\_id}, \texttt{h3\_index}) within AWS's permanent Always-Free capacity tier ($5\,\text{RCU} / 5\,\text{WCU}$).
 
-\subsection{CVaR Stochastic Shortest-Path Optimization}
-For $M$ Monte Carlo disruption scenarios $T_e^{(m)} = t_e^0 \cdot \xi_e^{(m)}$, the Conditional Value-at-Risk at confidence level $\alpha \in (0,1)$ measures expected travel time in the worst $(1-\alpha)$ tail:
+\subsection{Geomorphic Road Graph Construction}
+Using \texttt{OSMnx} \cite{boeing2017}, we extract the directed drivable road network $G = (V, E)$, where each node $v \in V$ encodes normalized coordinates, vertex degree, and mean incident hazard ($\mathbf{x}_v \in \mathbb{R}^4$). Each directed road segment $e = (u, v) \in E$ is mapped to its enclosing H3 cell $c(e)$ and enriched with an 11-dimensional feature vector $\mathbf{a}_e \in \mathbb{R}^{11}$:
 \begin{equation}
-\text{CVaR}_{\alpha}(T_e) = \mathbb{E}\left[ T_e \;\middle|\; T_e \ge \text{VaR}_{\alpha}(T_e) \right].
+\mathbf{a}_e = \left[\frac{\ln(1+\ell_e)}{10},\, \frac{\ln(1+t_e^0)}{8},\, \rho_e,\, b_e,\, \bar{h}_{c(e)},\, h^{\max}_{c(e)},\, h^{\text{ring}}_{c(e)},\, F_{\text{SAR}},\, L_{\text{SAR}},\, \frac{\theta_e}{60^\circ},\, u_{c(e)}\right]^\top,
 \end{equation}
-We assign each directed road segment a risk-averse traversal cost $w_e = \mathbb{E}[T_e] + \lambda \left(\text{CVaR}_{\alpha}(T_e) - \mathbb{E}[T_e]\right)$ and solve for the optimal evacuation path $\pi^* = \arg\min_{\pi} \sum_{e \in \pi} w_e$.
+where $\ell_e$ is segment length, $t_e^0$ is nominal free-flow travel time, $\rho_e \in [0.25, 0.95]$ encodes OpenStreetMap \texttt{highway} structural fragility, $b_e \in \{0, 1\}$ indicates bridge or culvert presence, and $h^{\text{ring}}_{c(e)} = \max_{c' \in \mathcal{N}_1(c(e))} \bar{h}_{c'}$ captures 1-hop hexagonal upslope debris spillover onto valley roads.
 
-\section{Experimental Evaluation}
-We evaluate our system on the Rudraprayag--Chamoli corridor ($78.95^\circ\text{E}$--$79.35^\circ\text{E}$, $30.25^\circ\text{N}$--$30.55^\circ\text{N}$; $\vert{}V\vert{}=433$, $\vert{}E\vert{}=978$) across $30$ multi-hop origin--destination pairs and $200$ out-of-sample heavy-tailed monsoon shock realizations ($6{,}000$ total dispatches). Table~\ref{tab:ablation} compares static Dijkstra, deterministic hazard-weighted A*, deterministic ST-GAT, and our proposed ST-GAT + $\text{CVaR}_{0.90}$ router.
+\subsection{Heteroscedastic \texttt{ST-GATv2} with Decomposed Uncertainty}
+To model spatial hazard propagation across road intersections, we embed node features $\mathbf{h}_v^{(0)} = \phi_{\text{node}}(\mathbf{x}_v)$ and edge features $\mathbf{e}_{uv} = \phi_{\text{edge}}(\mathbf{a}_{uv})$ into $\mathbb{R}^d$ ($d=48$) via Linear--LayerNorm--SiLU blocks, followed by two residual multi-head \texttt{GATv2Conv} layers \cite{brody2022}:
+\begin{equation}
+\alpha_{uv}^{(l)} = \frac{\exp\left(\mathbf{a}^\top \text{LeakyReLU}\left(\mathbf{W}_s \mathbf{h}_u^{(l)} + \mathbf{W}_t \mathbf{h}_v^{(l)} + \mathbf{W}_e \mathbf{e}_{uv}\right)\right)}{\sum_{k \in \mathcal{N}(u)} \exp\left(\mathbf{a}^\top \text{LeakyReLU}\left(\mathbf{W}_s \mathbf{h}_u^{(l)} + \mathbf{W}_t \mathbf{h}_k^{(l)} + \mathbf{W}_e \mathbf{e}_{uk}\right)\right)}.
+\end{equation}
+An edge readout network maps $[\mathbf{h}_u^{(2)} \,\|\, \mathbf{h}_v^{(2)} \,\|\, \mathbf{e}_{uv}]$ to a predicted delay multiplier $\hat{\mu}_e = 1 + \text{softplus}(\hat{z}_{\mu, e}) \ge 1$ and aleatoric log-variance $\ln \hat{\sigma}_{\text{ale}, e}^2 \in [-6, 4]$, trained by minimizing heteroscedastic Gaussian Negative Log-Likelihood \cite{kendall2017}:
+\begin{equation}
+\mathcal{L}_{\text{NLL}} = \frac{1}{|E|}\sum_{e \in E} \left(\frac{1}{2}\ln \hat{\sigma}_{\text{ale}, e}^2 + \frac{(y_e - \hat{\mu}_e)^2}{2\hat{\sigma}_{\text{ale}, e}^2}\right).
+\end{equation}
+At inference time, we execute $K = 20$ stochastic Monte Carlo Dropout forward passes ($p = 0.20$) while keeping LayerNorm deterministic \cite{gal2016}. By the law of total variance, total predictive variance decomposes cleanly into epistemic (model/out-of-distribution) and aleatoric (sensor/cloud noise) components:
+\begin{equation}
+\hat{\sigma}_{\text{tot}, e}^2 = \underbrace{\frac{1}{K}\sum_{k=1}^K \left(\hat{\mu}_e^{(k)} - \bar{\mu}_e\right)^2}_{\hat{\sigma}_{\text{epi}, e}^2\;\text{(Epistemic)}} + \underbrace{\frac{1}{K}\sum_{k=1}^K \left(\hat{\sigma}_{\text{ale}, e}^{(k)}\right)^2}_{\hat{\sigma}_{\text{ale}, e}^2\;\text{(Aleatoric)}}.
+\end{equation}
+
+\subsection{Risk-Averse $\text{CVaR}_{\alpha}$ Stochastic Shortest-Path Optimization}
+For each directed segment $e \in E$, we draw $M$ heavy-tailed post-disaster traversal time scenarios $T_e^{(m)} = t_e^0 \cdot \xi_e^{(m)}$ parameterized by $(\bar{\mu}_e, \hat{\sigma}_{\text{tot}, e})$ and intermittent debris-washout shocks. The Conditional Value-at-Risk at confidence quantile $\alpha \in (0, 1)$ represents the expected traversal time in the worst $(1 - \alpha)$ tail \cite{rockafellar2000}:
+\begin{equation}
+\text{CVaR}_{\alpha}(T_e) = \inf_{\eta \in \mathbb{R}} \left\{ \eta + \frac{1}{1 - \alpha} \mathbb{E}\left[\max(T_e - \eta, 0)\right] \right\}.
+\end{equation}
+We formulate a risk-averse edge traversal cost controlled by risk-aversion parameter $\lambda \ge 0$:
+\begin{equation}
+w_e(\lambda, \alpha) = \mathbb{E}[T_e] + \lambda \left(\text{CVaR}_{\alpha}(T_e) - \mathbb{E}[T_e]\right), \quad \pi^* = \arg\min_{\pi \in \mathcal{P}_{od}} \sum_{e \in \pi} w_e(\lambda, \alpha).
+\end{equation}
+
+\begin{proposition}[Strict Positivity and Query Time Complexity]
+For any $\lambda \ge 0$ and $\alpha \in (0, 1)$, $w_e(\lambda, \alpha) \ge t_e^0 > 0$ holds for every edge $e \in E$. Consequently, the risk-averse evacuation path $\pi^*$ is globally optimal under Dijkstra's algorithm with binary-heap priority queue in $O(M|E| + |E|\log|V|)$ time.
+\end{proposition}
+\begin{proof}
+Since $\xi_e^{(m)} \ge 1$, we have $T_e^{(m)} \ge t_e^0 > 0$ almost surely, which implies $\text{CVaR}_{\alpha}(T_e) \ge \mathbb{E}[T_e] \ge t_e^0 > 0$. Because $\lambda \ge 0$, the excess tail spread $\lambda(\text{CVaR}_{\alpha}(T_e) - \mathbb{E}[T_e]) \ge 0$, guaranteeing strictly positive edge weights $w_e(\lambda, \alpha) > 0$. Evaluating empirical quantiles across $M$ samples per edge requires $O(M|E|)$ operations (or $O(M\log M)$ per edge), and Dijkstra's algorithm finds the exact global minimum on the induced non-negative weighted graph in $O(|E| + |V|\log|V|) \subseteq O(|E|\log|V|)$ time.
+\end{proof}
+
+\section{Study Corridors and Experimental Setup}
+
+We evaluate our framework across two topographically and climatically distinct disaster corridors in India (Fig.~\ref{fig:corridors}):
+\begin{enumerate}
+    \item \textbf{Uttarakhand Corridor (Western Himalayas, $78.95^\circ\text{E}$--$79.35^\circ\text{E}$, $30.25^\circ\text{N}$--$30.55^\circ\text{N}$):} Encompasses the Rudraprayag--Chamoli river valleys along the Alaknanda and Mandakini rivers during the July--September 2023 monsoon floods. The road network comprises $|V|=433$ nodes and $|E|=978$ directed edges ($204$ bridge segments; $1{,}725$ H3 cells at $r=8$), characterized by steep canyon walls and single-artery valley highways.
+    \item \textbf{Wayanad Corridor (Western Ghats, $76.00^\circ\text{E}$--$76.30^\circ\text{E}$, $11.40^\circ\text{N}$--$11.68^\circ\text{N}$):} Encompasses the Chooralmala--Mundakkai--Nilambur escarpment during the July--August 2024 catastrophic debris flows and landslides. This dense plantation and hill road network spans $|V|=8{,}113$ nodes and $|E|=18{,}809$ directed edges ($520$ bridge segments; $1{,}453$ H3 cells at $r=8$)---nearly $19\times$ larger in edge count than Uttarakhand.
+\end{enumerate}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig1_spatial_corridors.pdf}
+\caption{Fused multi-sensor H3 hexagonal hazard index ($\bar{h}_c$, resolution $r=8$) and OpenStreetMap road networks across (a) the Rudraprayag--Chamoli Himalayan corridor during the 2023 floods ($|E|=978$) and (b) the Chooralmala--Nilambur Western Ghats corridor during the 2024 landslides ($|E|=18{,}809$). Severely disrupted road segments ($y_e > 1.5\times$) are highlighted in blue.}
+\label{fig:corridors}
+\end{figure*}
+
+All models are implemented in PyTorch and PyTorch Geometric using $48$-dimensional hidden representations, $4$ attention heads, dropout $p=0.20$, and AdamW optimization ($220$ epochs, cosine annealing). We compare our \textbf{MC-Dropout \texttt{ST-GATv2}} ($K=20$ forward passes) against a \textbf{5-Member Deep Ensemble} \cite{lakshminarayanan2017} and an uncalibrated \textbf{Deterministic GCN} baseline \cite{kipf2017} with fixed nominal standard deviation ($\sigma = 0.25$).
+
+\section{Results and Discussion}
+
+\subsection{Cloud-Native Data Reduction and Serverless Latency}
+Table~\ref{tab:systems} and Fig.~\ref{fig:cloud} summarize exact HTTP range-request byte transfers and AWS DynamoDB + \texttt{ST-GATv2} execution latencies across both corridors. Streaming bounded AOI windows from Sentinel-1 RTC SAR, Sentinel-2 L2A, and Copernicus 30\,m DEM COGs reduces transferred data from $31{,}731.8\,\text{MB}$ to $1{,}455.4\,\text{MB}$ ($95.41\%$ savings) in Uttarakhand and from $32{,}843.4\,\text{MB}$ to $741.4\,\text{MB}$ ($97.74\%$ savings) in Wayanad, with $0\,\text{MB}$ persisted in Amazon S3. Partitioned DynamoDB queries retrieve all H3 cells in $107$--$137\,\text{ms}$, while warm-cache end-to-end API responses (including $120$-scenario $\text{CVaR}_{0.90}$ shortest-path optimization) complete in $216.6\,\text{ms}$ on Uttarakhand and $1{,}241.5\,\text{ms}$ on the $18{,}809$-edge Wayanad network.
+
+\input{../experiments/systems_table.tex}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig4_cloud_efficiency.pdf}
+\caption{Cloud systems evaluation: (a) Full multi-sensor satellite archive payload versus HTTP range-streamed COG window transfer (log scale), achieving $>95\%$ bandwidth reduction; (b) Serverless execution latency breakdown across AWS DynamoDB partition queries, 20-pass MC-Dropout \texttt{ST-GATv2} inference, and warm-cache CVaR routing.}
+\label{fig:cloud}
+\end{figure*}
+
+\subsection{Cross-Biome Zero-Shot Generalization and Uncertainty Calibration}
+To test whether \texttt{ST-GATv2} learns transferable hydro-geomorphic delay physics rather than memorizing a single road topology, we evaluate bidirectional zero-shot spatial transfer without target-region fine-tuning (Table~\ref{tab:calibration} and Fig.~\ref{fig:calibration}).
+
+\input{../experiments/calibration_table.tex}
+
+Two key findings emerge from the cross-biome transfer experiments:
+\begin{itemize}
+    \item \textbf{Hotspot Accuracy Under Extreme Class Imbalance (UK $\rightarrow$ WY):} In Wayanad, over $99.7\%$ of the $18{,}809$ road segments lie outside the localized Chooralmala landslide scar ($y_e \approx 1.0$). Consequently, the Deterministic GCN achieves low global MAE ($0.1228$) by predicting near-nominal delays everywhere, but incurs high error on severely disrupted corridors ($\text{Hotspot MAE} = 0.4831$). Zero-shot MC-Dropout \texttt{ST-GATv2} ($0.4386$) and Deep Ensemble \texttt{ST-GATv2} ($0.4238$) reduce hotspot delay error by $9.2\%$--$12.3\%$ without any Western Ghats training samples, while raising mean epistemic standard deviation by $41.3\%$ ($0.0269 \rightarrow 0.0380$) to flag structural graph-scale shift.
+    \item \textbf{Calibration Superiority Under Severe Disasters (WY $\rightarrow$ UK):} When trained on the topologically diverse Wayanad network and transferred zero-shot to Uttarakhand's flooded canyon roads, Deterministic GCN suffers severe under-coverage ($\text{PICP}_{90} = 58.34\%$, $\text{ECE} = 0.2295$, $\text{NLL} = 0.9752$). By contrast, MC-Dropout \texttt{ST-GATv2} reduces global MAE by $28.3\%$ ($0.2407$ vs.\ $0.3357$), reduces hotspot MAE by $25.2\%$ ($0.3310$ vs.\ $0.4428$), achieves near-nominal $90\%$ interval coverage ($\text{PICP}_{90} = 86.99\%$), and cuts Expected Calibration Error by $89.0\%$ ($\text{ECE} = 0.0252$), matching or outperforming the $5\times$ more expensive Deep Ensemble ($\text{ECE} = 0.0704$).
+\end{itemize}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig2_uncertainty_calibration.pdf}
+\caption{Predictive uncertainty evaluation: (a) Zero-shot reliability diagram for Wayanad $\rightarrow$ Uttarakhand transfer, demonstrating that MC-Dropout \texttt{ST-GATv2} ($\text{ECE}=0.0252$) closely tracks the ideal calibration diagonal whereas Deterministic GCN ($\text{ECE}=0.2295$) severely underestimates tail dispersion; (b) Decomposition of predicted standard deviation into aleatoric sensor noise ($\hat{\sigma}_{\text{ale}}$) and epistemic model uncertainty ($\hat{\sigma}_{\text{epi}}$) across hazard regimes.}
+\label{fig:calibration}
+\end{figure*}
+
+\subsection{Stochastic Routing Ablation and Multi-Resolution Sensitivity}
+Table~\ref{tab:ablation} reports out-of-sample routing performance across $30$ multi-hop origin--destination pairs and $200$ heavy-tailed monsoon cloudburst realizations ($6{,}000$ simulated dispatches). Static Dijkstra incurs a mean evacuation time of $221.4\,\text{min}$ and a $95\text{th}$-percentile tail delay of $486.5\,\text{min}$. Incorporating heteroscedastic \texttt{ST-GATv2} predictions with $\text{CVaR}_{0.90}$ optimization reduces mean evacuation time to $197.1\,\text{min}$ ($-11.0\%$) and cuts $95\text{th}$-percentile tail delay to $409.1\,\text{min}$ ($-15.9\%$ vs.\ Dijkstra and $-2.1\%$ vs.\ Deterministic \texttt{ST-GATv2}). Notably, in steep Himalayan canyon networks where parallel arterial highways are scarce, bypassing a high-variance valley segment requires traversing multiple secondary hill roads---explaining why \texttt{ST-GATv2 + CVaR} trades a marginal $0.53\%$ in raw hop-survival rate ($9.35\%$ vs.\ $9.88\%$ for Deterministic \texttt{ST-GATv2}) to achieve substantially tighter worst-case delay bounds.
 
 \input{../experiments/ablation_table.tex}
 
-\section{Conclusion}
-Integrating cloud-native COG streaming with uncertainty-calibrated Graph Attention Networks enables real-time, risk-averse emergency routing without dedicated raster storage servers. Future work will incorporate Sentinel-1 Synthetic Aperture Radar (SAR) backscatter for all-weather monsoon flood mapping and multi-vehicle fleet dispatch constraints.
+Fig.~\ref{fig:sensitivity} and Table~\ref{tab:h3_sensitivity} examine sensitivity across risk aversion $\lambda$, H3 spatial resolution $r$, and CVaR confidence quantile $\alpha$:
+\begin{itemize}
+    \item \textbf{Topological Control of the $\lambda$ Frontier (Fig.~\ref{fig:sensitivity}a):} In Wayanad's redundant plantation road network, increasing risk aversion from $\lambda = 0.0$ to $\lambda \in [0.5, 1.0]$ reduces worst-decile $\text{CVaR}_{0.90}$ travel time from $77.49\,\text{min}$ to $77.22\,\text{min}$ with negligible mean detour overhead ($+0.08\,\text{min}$), whereas overly aggressive penalties ($\lambda = 5.0$) force long peripheral detours ($81.44\,\text{min}$).
+    \item \textbf{H3 Spatial Granularity (Table~\ref{tab:h3_sensitivity} \& Fig.~\ref{fig:sensitivity}b):} Refining hexagonal cells from $r = 7$ ($\approx 5.16\,\text{km}^2$) to $r = 9$ ($\approx 0.11\,\text{km}^2$) monotonically improves mission survival ($5.92\% \rightarrow 6.76\% \rightarrow 7.30\%$) and lowers mean evacuation time ($210.6 \rightarrow 208.3 \rightarrow 206.3\,\text{min}$) by preventing valley-floor flood signals from bleeding onto adjacent ridge roads, while maintaining $\sim 600\,\text{ms}$ pipeline latency.
+    \item \textbf{Tail Quantile $\alpha$ (Fig.~\ref{fig:sensitivity}c):} Tightening the CVaR confidence level from $\alpha = 0.80$ to $\alpha = 0.95$ at $\lambda = 2.5$ steadily increases mission survival ($6.40\% \rightarrow 6.50\% \rightarrow 6.90\%$) as the router prioritizes segments with bounded upper-decile washout risk.
+\end{itemize}
 
-\begin{thebibliography}{9}
-\bibitem{diehr2025} J. Diehr, A. Ogunyiola, and O. Dada, ``Artificial intelligence and machine learning-powered GIS for proactive disaster resilience in a changing climate,'' \emph{Annals of GIS}, vol. 31, no. 2, pp. 287--300, 2025.
-\bibitem{brody2022} S. Brody, U. Alon, and E. Yahav, ``How attentive are graph attention networks?'' in \emph{Proc. Int. Conf. Learn. Represent. (ICLR)}, 2022.
-\bibitem{rockafellar2000} R. T. Rockafellar and S. Uryasev, ``Optimization of conditional value-at-risk,'' \emph{J. Risk}, vol. 2, no. 3, pp. 21--41, 2000.
-\bibitem{gupta2019} R. Gupta et al., ``xBD: A dataset for assessing building damage from satellite imagery,'' in \emph{Proc. IEEE/CVF CVPR Workshops}, 2019.
-\end{thebibliography}
+\input{../experiments/sensitivity_table.tex}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.98\textwidth]{figures/fig3_pareto_sensitivity.pdf}
+\caption{Multi-parameter sensitivity analysis: (a) Risk-aversion Pareto trade-off between mean evacuation duration and worst-decile $\text{CVaR}_{0.90}$ delay on Wayanad across $\lambda \in [0, 5]$; (b) Impact of Uber H3 hexagonal resolution ($r \in \{7, 8, 9\}$) on mission survival and mean evacuation time in Uttarakhand; (c) Sensitivity to CVaR tail confidence quantile $\alpha \in \{0.80, 0.90, 0.95\}$.}
+\label{fig:sensitivity}
+\end{figure*}
+
+\subsection{Operational Limitations and Future Extensions}
+Three operational limitations bound the current study and motivate future work. First, while C-band Sentinel-1 SAR penetrates monsoon clouds, steep Himalayan gorge geometry induces radar layover and foreshortening on slopes exceeding $45^\circ$; integrating ascending and descending orbital passes alongside L-band SAR (e.g., NISAR) will mitigate topographic shadow. Second, our current target labels derive from physically grounded multi-sensor change anomalies rather than field-surveyed road closure logs; coupling the framework with municipal crowdsourced incident feeds will enable online Bayesian updating during active storms. Third, extending single-vehicle $\text{CVaR}_{\alpha}$ shortest paths to capacitated multi-ambulance fleet dispatch under dynamic bridge-repair schedules represents a direct operational extension.
+
+\section{Conclusion}
+We presented a zero-storage, cloud-native geospatial decision support system integrating HTTP range-streamed Sentinel-1 SAR, Sentinel-2 optical, and Copernicus 30\,m DEM COGs with Uber H3 indexing on Amazon DynamoDB, heteroscedastic \texttt{ST-GATv2} uncertainty decomposition, and $\text{CVaR}_{\alpha}$ stochastic routing. Across the 2023 Uttarakhand flood and 2024 Wayanad landslide corridors, the pipeline eliminates $>95\%$ of satellite data transfer overhead, achieves calibrated cross-biome zero-shot uncertainty estimation ($\text{ECE} = 0.0252$), and reduces worst-case emergency evacuation delays in heavy-tailed monsoon scenarios.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
 
 \end{document}
